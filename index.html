@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL捜査局 — Mystery SQL Academy</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&family=Special+Elite&family=Courier+Prime:wght@400;700&family=Bebas+Neue&display=swap');
+:root{--ink:#1a1209;--paper:#f5efe0;--aged:#e8dcc8;--stain:#c4a882;--red:#8b1a1a;--gold:#b8860b;--bg:#1a120a;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);font-family:'Noto Serif JP',serif;color:var(--paper);min-height:100vh;}
+
+/* TOP */
+#topPage{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:3rem 1rem 4rem;background:radial-gradient(ellipse at 50% 0%,#3d2b10 0%,transparent 70%),var(--bg);}
+.top-badge{font-family:'Courier Prime',monospace;font-size:.7rem;letter-spacing:4px;color:var(--gold);border:1px solid var(--gold);padding:4px 14px;margin-bottom:1.5rem;opacity:.8;}
+.top-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(3rem,10vw,6rem);letter-spacing:6px;line-height:1;text-align:center;color:var(--paper);margin-bottom:.3rem;}
+.top-title span{color:var(--gold);}
+.top-sub{font-family:'Courier Prime',monospace;font-size:.8rem;letter-spacing:3px;color:var(--stain);margin-bottom:.8rem;}
+.top-desc{font-size:.9rem;color:var(--stain);text-align:center;max-width:480px;line-height:1.8;margin-bottom:3.5rem;font-style:italic;}
+.case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.5rem;max-width:900px;width:100%;}
+.case-card{background:rgba(245,239,224,.04);border:1px solid rgba(196,168,130,.25);padding:1.8rem 1.5rem;cursor:pointer;transition:all .25s;position:relative;overflow:hidden;}
+.case-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(184,134,11,.06) 0%,transparent 60%);opacity:0;transition:opacity .25s;}
+.case-card:hover{border-color:var(--gold);transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,.5);}
+.case-card:hover::before{opacity:1;}
+.card-number{font-family:'Bebas Neue',sans-serif;font-size:3.5rem;line-height:1;color:rgba(196,168,130,.12);position:absolute;top:.8rem;right:1rem;letter-spacing:2px;}
+.card-level{font-family:'Courier Prime',monospace;font-size:.65rem;letter-spacing:2px;padding:2px 8px;border:1px solid;display:inline-block;margin-bottom:.8rem;}
+.level-1{color:#6baa6b;border-color:#6baa6b;}.level-2{color:#b8a040;border-color:#b8a040;}
+.level-3{color:#c07840;border-color:#c07840;}.level-4{color:#c04040;border-color:#c04040;}
+.card-title{font-family:'Special Elite',monospace;font-size:1.15rem;color:var(--paper);margin-bottom:.5rem;line-height:1.3;}
+.card-subtitle{font-size:.78rem;color:var(--stain);margin-bottom:1rem;line-height:1.5;}
+.card-skills{display:flex;flex-wrap:wrap;gap:4px;}
+.skill-tag{font-family:'Courier Prime',monospace;font-size:.62rem;color:var(--stain);border:1px solid rgba(196,168,130,.3);padding:2px 6px;letter-spacing:.5px;}
+.card-arrow{position:absolute;bottom:1.2rem;right:1.2rem;color:var(--gold);font-size:1.2rem;opacity:0;transform:translateX(-6px);transition:all .2s;}
+.case-card:hover .card-arrow{opacity:1;transform:translateX(0);}
+
+/* CASE PAGE */
+.case-page{display:none;min-height:100vh;flex-direction:column;align-items:center;padding:0 1rem 3rem;}
+.case-page.active{display:flex;}
+.case-wrap{width:100%;max-width:900px;background:var(--paper);color:var(--ink);box-shadow:0 20px 80px rgba(0,0,0,.7);border:1px solid var(--stain);position:relative;overflow:hidden;}
+.case-wrap::before{content:'';position:absolute;inset:0;background:linear-gradient(to right,rgba(196,168,130,.3) 0%,transparent 3%,transparent 97%,rgba(196,168,130,.3) 100%);pointer-events:none;z-index:10;}
+.back-bar{background:var(--bg);padding:.6rem 2rem;display:flex;align-items:center;gap:.8rem;width:100%;max-width:900px;}
+.back-btn{font-family:'Courier Prime',monospace;font-size:.75rem;letter-spacing:1px;color:var(--stain);background:none;border:none;cursor:pointer;transition:color .15s;display:flex;align-items:center;gap:.4rem;padding:0;}
+.back-btn:hover{color:var(--gold);}
+.back-bar-title{font-family:'Courier Prime',monospace;font-size:.7rem;letter-spacing:2px;color:rgba(196,168,130,.4);}
+.case-header{background:var(--ink);color:var(--paper);padding:2rem 3rem;position:relative;overflow:hidden;}
+.case-header::after{content:attr(data-icon);position:absolute;right:2rem;bottom:-.5rem;font-size:7rem;opacity:.06;line-height:1;}
+.case-stamp{position:absolute;top:1.2rem;right:2.5rem;font-family:'Special Elite',monospace;font-size:1.1rem;color:var(--red);border:3px solid var(--red);padding:4px 10px;transform:rotate(10deg);opacity:.55;letter-spacing:2px;}
+.case-no{font-family:'Courier Prime',monospace;font-size:.7rem;letter-spacing:3px;color:var(--stain);margin-bottom:.4rem;}
+.case-title-h{font-family:'Special Elite',monospace;font-size:clamp(1.4rem,4vw,2rem);line-height:1.2;margin-bottom:.4rem;}
+.case-tagline{font-size:.85rem;color:var(--stain);font-style:italic;}
+.case-content{padding:2rem 3rem;}
+
+/* TABS */
+.tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:2px solid var(--stain);margin-bottom:1.5rem;}
+.tab-btn{padding:.55rem 1rem;font-family:'Courier Prime',monospace;font-size:.75rem;letter-spacing:1px;cursor:pointer;border:none;background:transparent;color:var(--stain);border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s;font-weight:700;}
+.tab-btn:hover{color:var(--ink);}
+.tab-btn.active{color:var(--red);border-bottom-color:var(--red);}
+.tab-pane{display:none;}
+.tab-pane.active{display:block;}
+
+/* PROGRESS */
+.progress-bar{display:flex;gap:.4rem;justify-content:center;margin-bottom:1.5rem;}
+.pdot{width:10px;height:10px;border-radius:50%;background:var(--stain);opacity:.3;transition:all .3s;}
+.pdot.solved{background:var(--gold);opacity:1;}.pdot.current{background:var(--red);opacity:1;}
+
+/* CONTENT COMPONENTS */
+.story-box{background:var(--aged);border-left:4px solid var(--gold);padding:1.1rem 1.4rem;margin-bottom:1.4rem;font-size:.92rem;line-height:1.9;}
+.story-box .lbl{font-family:'Courier Prime',monospace;font-size:.68rem;letter-spacing:2px;color:var(--gold);font-weight:700;margin-bottom:.4rem;}
+.mission{background:#fff8e8;border:2px solid var(--gold);padding:1.1rem 1.4rem;margin-bottom:1.4rem;position:relative;}
+.mission::before{content:'❓';position:absolute;top:-13px;left:1rem;background:var(--paper);padding:0 5px;font-size:1.1rem;}
+.mission-lbl{font-family:'Courier Prime',monospace;font-size:.68rem;letter-spacing:2px;color:var(--gold);font-weight:700;margin-bottom:.4rem;}
+.mission-text{font-size:.92rem;line-height:1.75;}
+.hint-toggle{background:none;border:none;font-family:'Courier Prime',monospace;font-size:.72rem;color:var(--stain);cursor:pointer;margin-top:.5rem;padding:.2rem 0;letter-spacing:.5px;display:inline-flex;align-items:center;gap:.4rem;transition:color .15s;}
+.hint-toggle:hover{color:var(--gold);}
+.hint-toggle .arrow{display:inline-block;transition:transform .2s;font-style:normal;}
+.hint-toggle.open .arrow{transform:rotate(90deg);}
+.hint{font-family:'Courier Prime',monospace;font-size:.76rem;color:var(--stain);margin-top:.3rem;padding:.35rem .8rem;border-left:2px solid var(--stain);font-style:italic;display:none;}
+.hint.open{display:block;}
+.table-lbl{font-family:'Courier Prime',monospace;font-size:.72rem;letter-spacing:2px;color:var(--red);font-weight:700;margin-bottom:.4rem;display:flex;align-items:center;gap:.4rem;}
+.table-lbl::before{content:'▶';font-size:.55rem;}
+.data-table{width:100%;border-collapse:collapse;font-family:'Courier Prime',monospace;font-size:.8rem;margin-bottom:1rem;}
+.data-table th{background:var(--ink);color:var(--gold);padding:.45rem .75rem;text-align:left;font-size:.72rem;letter-spacing:1px;}
+.data-table td{padding:.4rem .75rem;border-bottom:1px solid var(--aged);}
+.data-table tr:nth-child(even) td{background:rgba(196,168,130,.15);}
+.data-table tr:hover td{background:rgba(139,26,26,.05);}
+.tbl-wrap{overflow-x:auto;}
+.editor-lbl{font-family:'Courier Prime',monospace;font-size:.68rem;letter-spacing:2px;color:var(--ink);font-weight:700;margin-bottom:.3rem;}
+textarea.sql-in{width:100%;min-height:90px;background:#1a1209;color:#c8e6a0;font-family:'Courier Prime',monospace;font-size:.88rem;padding:.9rem;border:2px solid var(--stain);resize:vertical;outline:none;line-height:1.6;}
+textarea.sql-in:focus{border-color:var(--gold);}
+textarea.sql-in::placeholder{color:#5a4a30;}
+.btn-row{display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap;}
+.run-btn{background:var(--red);color:var(--paper);border:none;padding:.55rem 1.5rem;font-family:'Courier Prime',monospace;font-size:.8rem;letter-spacing:2px;font-weight:700;cursor:pointer;transition:all .2s;}
+.run-btn:hover{background:#6b0e0e;}
+.chk-btn{background:transparent;border:1px solid var(--gold);color:var(--gold);padding:.55rem 1.3rem;font-family:'Courier Prime',monospace;font-size:.8rem;letter-spacing:1px;font-weight:700;cursor:pointer;transition:all .2s;}
+.chk-btn:hover{background:var(--gold);color:var(--ink);}
+.result-area{margin-top:.8rem;}
+.result-lbl{font-family:'Courier Prime',monospace;font-size:.68rem;letter-spacing:2px;color:var(--gold);font-weight:700;margin-bottom:.3rem;background:var(--ink);padding:.25rem .7rem;display:inline-block;}
+.row-count{font-family:'Courier Prime',monospace;font-size:.72rem;color:var(--stain);margin-top:3px;}
+.err-msg{background:#3d0a0a;color:#ff9999;font-family:'Courier Prime',monospace;font-size:.8rem;padding:.7rem .9rem;border-left:3px solid var(--red);}
+.empty-msg{color:var(--stain);font-family:'Courier Prime',monospace;font-size:.8rem;padding:.4rem;font-style:italic;}
+.feedback{margin-top:.7rem;padding:.75rem 1rem;font-family:'Courier Prime',monospace;font-size:.8rem;line-height:1.75;display:none;}
+.feedback.correct{display:block;background:#0a2a0a;color:#90ee90;border-left:3px solid #4caf50;}
+.feedback.wrong{display:block;background:#2a1a06;color:#f0c070;border-left:3px solid var(--gold);}
+.feedback.ferror{display:block;background:#2a0a0a;color:#ffaaaa;border-left:3px solid var(--red);}
+.divider{border:none;border-top:1px solid rgba(196,168,130,.35);margin:1.4rem 0;}
+.schema-box{background:#1a1209;color:#c8b898;font-family:'Courier Prime',monospace;font-size:.76rem;padding:1rem;border:1px solid var(--stain);line-height:1.7;white-space:pre;overflow-x:auto;margin-bottom:1.4rem;}
+.db-ref-btn{display:inline-flex;align-items:center;gap:.4rem;background:transparent;border:1px solid var(--stain);color:var(--stain);font-family:'Courier Prime',monospace;font-size:.7rem;letter-spacing:1px;padding:.3rem .8rem;cursor:pointer;transition:all .2s;margin-bottom:1.2rem;}
+.db-ref-btn:hover{border-color:var(--gold);color:var(--gold);}
+
+/* VERDICT */
+.verdict-section{margin-top:1.5rem;padding-top:1.4rem;border-top:2px dashed var(--stain);}
+.verdict-lbl{font-family:'Courier Prime',monospace;font-size:.7rem;letter-spacing:2px;color:var(--ink);font-weight:700;margin-bottom:.5rem;}
+.verdict-row{display:flex;gap:.5rem;flex-wrap:wrap;}
+.verdict-in{flex:1;min-width:180px;padding:.55rem .9rem;font-family:'Noto Serif JP',serif;font-size:.9rem;border:2px solid var(--stain);background:var(--aged);color:var(--ink);outline:none;}
+.verdict-in:focus{border-color:var(--gold);}
+.verdict-btn{background:var(--ink);color:var(--gold);border:2px solid var(--gold);padding:.55rem 1.3rem;font-family:'Courier Prime',monospace;font-size:.8rem;letter-spacing:1px;font-weight:700;cursor:pointer;transition:all .2s;}
+.verdict-btn:hover{background:var(--gold);color:var(--ink);}
+.verdict-result{margin-top:.9rem;padding:.9rem 1.1rem;font-family:'Courier Prime',monospace;font-size:.85rem;line-height:1.75;display:none;}
+.verdict-result.vcorrect{display:block;background:#0a2a0a;color:#90ee90;border-left:4px solid #4caf50;}
+.verdict-result.vwrong{display:block;background:#2a0a0a;color:#ffaaaa;border-left:4px solid var(--red);}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(10,7,3,.78);z-index:200;align-items:center;justify-content:center;padding:1.5rem;backdrop-filter:blur(2px);}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--paper);border:2px solid var(--stain);box-shadow:0 30px 80px rgba(0,0,0,.8);max-width:560px;width:100%;max-height:85vh;display:flex;flex-direction:column;animation:mIn .2s ease;color:var(--ink);}
+@keyframes mIn{from{transform:translateY(-14px) scale(.97);opacity:0;}to{transform:translateY(0) scale(1);opacity:1;}}
+.modal-hd{background:var(--ink);color:var(--gold);padding:.75rem 1.1rem;font-family:'Courier Prime',monospace;font-size:.72rem;letter-spacing:2px;font-weight:700;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}
+.modal-close{background:none;border:none;color:var(--stain);font-size:1.1rem;cursor:pointer;transition:color .15s;padding:0 2px;}
+.modal-close:hover{color:var(--paper);}
+.modal-body{overflow-y:auto;padding:1.1rem;flex:1;}
+.modal-body .schema-box{margin-bottom:0;}
+footer{text-align:center;color:rgba(196,168,130,.4);font-family:'Courier Prime',monospace;font-size:.65rem;letter-spacing:2px;padding:1.2rem;border-top:1px solid rgba(196,168,130,.2);}
+@media(max-width:600px){
+  .case-content{padding:1.4rem 1.1rem;}.case-header{padding:1.5rem 1.5rem;}
+  .case-title-h{font-size:1.3rem;}.case-stamp{font-size:.85rem;top:.8rem;right:1rem;}
+  .tab-btn{font-size:.65rem;padding:.4rem .6rem;}
+}
+</style>
+</head>
+<body>
+
+<!-- TOP PAGE -->
+<div id="topPage">
+  <div class="top-badge">SQL MYSTERY ACADEMY</div>
+  <div class="top-title">SQL<span>捜査局</span></div>
+  <div class="top-sub">— DETECTIVE DIVISION —</div>
+  <p class="top-desc">SQLを武器に、謎を解け。<br>4つの事件ファイルが待っている。</p>
+  <div class="case-grid">
+    <div class="case-card" onclick="openCase(0)">
+      <div class="card-number">01</div>
+      <div class="card-level level-1">LEVEL 1 — 入門</div>
+      <div class="card-title">薔薇荘殺人事件</div>
+      <div class="card-subtitle">深夜の洋館で起きた毒殺事件。<br>容疑者6名の中に犯人が潜む。</div>
+      <div class="card-skills"><span class="skill-tag">SELECT</span><span class="skill-tag">WHERE</span><span class="skill-tag">JOIN</span><span class="skill-tag">サブクエリ</span></div>
+      <span class="card-arrow">→</span>
+    </div>
+    <div class="case-card" onclick="openCase(1)">
+      <div class="card-number">02</div>
+      <div class="card-level level-2">LEVEL 2 — 中級</div>
+      <div class="card-title">帝都美術館盗難事件</div>
+      <div class="card-subtitle">名画3点が一夜にして消えた。<br>入退館記録が鍵を握っている。</div>
+      <div class="card-skills"><span class="skill-tag">GROUP BY</span><span class="skill-tag">HAVING</span><span class="skill-tag">COUNT</span><span class="skill-tag">集計関数</span></div>
+      <span class="card-arrow">→</span>
+    </div>
+    <div class="case-card" onclick="openCase(2)">
+      <div class="card-number">03</div>
+      <div class="card-level level-3">LEVEL 3 — 上級</div>
+      <div class="card-title">暗号通信スパイ事件</div>
+      <div class="card-subtitle">外交文書が漏洩した。<br>二重スパイを炙り出せ。</div>
+      <div class="card-skills"><span class="skill-tag">複合JOIN</span><span class="skill-tag">EXISTS</span><span class="skill-tag">CASE WHEN</span><span class="skill-tag">集計+絞込</span></div>
+      <span class="card-arrow">→</span>
+    </div>
+    <div class="case-card" onclick="openCase(3)">
+      <div class="card-number">04</div>
+      <div class="card-level level-4">LEVEL 4 — 達人</div>
+      <div class="card-title">怪盗アルファの宝石強奪</div>
+      <div class="card-subtitle">国際的怪盗の正体を暴け。<br>取引記録に隠された真実。</div>
+      <div class="card-skills"><span class="skill-tag">WITH句</span><span class="skill-tag">RANK</span><span class="skill-tag">OVER</span><span class="skill-tag">日付演算</span></div>
+      <span class="card-arrow">→</span>
+    </div>
+  </div>
+</div>
+
+<!-- CASE PAGES (skeleton) -->
+<div class="case-page" id="case0">
+  <div class="back-bar"><button class="back-btn" onclick="goTop()">← 事件一覧に戻る</button><span class="back-bar-title">CASE 01 / 04</span></div>
+  <div class="case-wrap">
+    <div class="case-header" data-icon="🥀"><div class="case-stamp">UNSOLVED</div><div class="case-no">CASE FILE NO. 1942-SQL-001</div><div class="case-title-h">薔薇荘殺人事件</div><div class="case-tagline">— SQLを使って、真犯人を暴け —</div></div>
+    <div class="case-content"><div class="tabs" id="tabs0"></div><div class="progress-bar" id="prog0"></div><div id="panes0"></div></div>
+    <footer>SQL INVESTIGATION FILE ｜ CASE 1942-SQL-001 ｜ CLASSIFIED</footer>
+  </div>
+</div>
+<div class="case-page" id="case1">
+  <div class="back-bar"><button class="back-btn" onclick="goTop()">← 事件一覧に戻る</button><span class="back-bar-title">CASE 02 / 04</span></div>
+  <div class="case-wrap">
+    <div class="case-header" data-icon="🖼"><div class="case-stamp">UNSOLVED</div><div class="case-no">CASE FILE NO. 1951-SQL-002</div><div class="case-title-h">帝都美術館盗難事件</div><div class="case-tagline">— 入退館ログに、犯人の足跡が残っている —</div></div>
+    <div class="case-content"><div class="tabs" id="tabs1"></div><div class="progress-bar" id="prog1"></div><div id="panes1"></div></div>
+    <footer>SQL INVESTIGATION FILE ｜ CASE 1951-SQL-002 ｜ CLASSIFIED</footer>
+  </div>
+</div>
+<div class="case-page" id="case2">
+  <div class="back-bar"><button class="back-btn" onclick="goTop()">← 事件一覧に戻る</button><span class="back-bar-title">CASE 03 / 04</span></div>
+  <div class="case-wrap">
+    <div class="case-header" data-icon="📡"><div class="case-stamp">UNSOLVED</div><div class="case-no">CASE FILE NO. 1963-SQL-003</div><div class="case-title-h">暗号通信スパイ事件</div><div class="case-tagline">— 二重スパイの正体を、データが語る —</div></div>
+    <div class="case-content"><div class="tabs" id="tabs2"></div><div class="progress-bar" id="prog2"></div><div id="panes2"></div></div>
+    <footer>SQL INVESTIGATION FILE ｜ CASE 1963-SQL-003 ｜ CLASSIFIED</footer>
+  </div>
+</div>
+<div class="case-page" id="case3">
+  <div class="back-bar"><button class="back-btn" onclick="goTop()">← 事件一覧に戻る</button><span class="back-bar-title">CASE 04 / 04</span></div>
+  <div class="case-wrap">
+    <div class="case-header" data-icon="💎"><div class="case-stamp">UNSOLVED</div><div class="case-no">CASE FILE NO. 1978-SQL-004</div><div class="case-title-h">怪盗アルファの宝石強奪</div><div class="case-tagline">— 国際的怪盗の正体を、取引記録が暴く —</div></div>
+    <div class="case-content"><div class="tabs" id="tabs3"></div><div class="progress-bar" id="prog3"></div><div id="panes3"></div></div>
+    <footer>SQL INVESTIGATION FILE ｜ CASE 1978-SQL-004 ｜ CLASSIFIED</footer>
+  </div>
+</div>
+
+<!-- SCHEMA MODAL -->
+<div class="modal-overlay" id="schemaModal" onclick="closeModalOverlay(event)">
+  <div class="modal">
+    <div class="modal-hd">◆ DATABASE SCHEMA — 捜査用テーブル定義<button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="modal-body"><div class="schema-box" id="modalSchemaContent"></div></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// CASE DATA
+// ═══════════════════════════════════════════════════════
+const CASES=[
+// CASE 0
+{
+schemaText:`suspects（容疑者）
+  id, name, age, occupation, relation, motive
+
+clues（手掛かり）
+  id, location, description, suspect_id
+
+alibis（アリバイ）
+  id, suspect_id, time_range, description, status`,
+initSQL:`
+CREATE TABLE suspects(id INTEGER PRIMARY KEY,name TEXT,age INTEGER,occupation TEXT,relation TEXT,motive TEXT);
+INSERT INTO suspects VALUES(1,'田島 律子',45,'被害者の妻','配偶者','財産'),(2,'田島 慎吾',22,'被害者の息子','親族','財産'),(3,'藤堂 克彦',52,'弁護士','知人','口止め'),(4,'浅野 美咲',34,'被害者の秘書','使用人','恨み'),(5,'木村 道雄',60,'実業家','旧友','恨み'),(6,'中西 玲奈',28,'画家','愛人','嫉妬');
+CREATE TABLE clues(id INTEGER PRIMARY KEY,location TEXT,description TEXT,suspect_id INTEGER);
+INSERT INTO clues VALUES(1,'書斎','被害者の万年筆に指紋が検出（女性サイズ）',4),(2,'地下酒蔵','毒入りのワインボトル（木村酒造のラベル）',5),(3,'食堂','引き裂かれた遺言書の一部',1),(4,'廊下','高価な香水の痕跡（中西玲奈と一致）',6),(5,'書斎','破れた手紙の封筒（田島慎吾の筆跡）',2),(6,'台所','劇薬の小瓶（購入者不明）',NULL),(7,'書斎','被害者と激しく口論したとの証言（浅野氏）',4),(8,'客間','藤堂弁護士が持参した書類鞄（内容不明）',3);
+CREATE TABLE alibis(id INTEGER PRIMARY KEY,suspect_id INTEGER,time_range TEXT,description TEXT,status TEXT);
+INSERT INTO alibis VALUES(1,1,'22:00-24:00','自室で就寝中（目撃者なし）','未確認'),(2,2,'22:00-24:00','街のバーにいた（バーテンダーが証言）','確認済'),(3,3,'22:00-24:00','客間で読書（使用人が目撃）','確認済'),(4,5,'22:00-24:00','電話通話記録あり（22:30まで）','未確認'),(5,6,'22:00-24:00','自室でスケッチ中（証人なし）','未確認');`,
+answerCheck:v=>v.includes('浅野')&&v.includes('美咲'),
+answerDetail:`犯人：浅野 美咲（34歳・秘書）\n\n【決定的証拠】\n・書斎で万年筆の指紋（女性サイズ）→ 浅野に一致\n・書斎での口論の証言\n・動機：長年の恨み（不当解雇の予告）\n・犯行時刻のアリバイなし`,
+tabs:['第一章：事件概要','第二章：容疑者','第三章：手掛かり','第四章：アリバイ','最終章：犯人逮捕'],
+panes:[
+{story:{lbl:'■ 事件概要',text:'1942年11月15日の深夜、郊外の洋館「薔薇荘」にて資産家の<strong>田島 啓三</strong>が書斎で遺体となって発見された。死因は毒殺。犯行時刻は推定<strong>22:00〜24:00</strong>。その夜、屋敷には晩餐会のために6名の人物が集まっており、全員が容疑者として浮かんでいる。'},showSchema:true,
+missions:[{id:'c0m0',lbl:'■ ミッション 1-1',text:'まずは全容疑者のリストを確認しよう。<code>suspects</code>テーブルから全データを取得せよ。',hint:'ヒント：全カラムを取得するには <code>SELECT *</code> を使う',placeholder:'SELECT * FROM suspects;',
+answerSQL:'SELECT * FROM suspects',answerHint:'suspects テーブルの全列・全行が返れば正解です。'}]},
+{story:{lbl:'■ 第二章：容疑者を絞り込め',text:'書斎に近いエリア（東翼）に立ち入る動機があった人物として、「財産問題」または「恨み」に関わる動機を持つ者が疑われている。'},showDB:true,dbTable:'suspects',
+missions:[
+{id:'c0m1',lbl:'■ ミッション 2-1',text:"動機が「財産」または「恨み」の容疑者を全員抽出せよ。",hint:"ヒント：<code>WHERE motive IN ('財産', '恨み')</code>",placeholder:"SELECT * FROM suspects WHERE motive IN ('財産', '恨み');",answerSQL:"SELECT * FROM suspects WHERE motive IN ('財産','恨み')",answerHint:"motive が '財産' または '恨み' の行が返れば正解です。"},
+{id:'c0m2',lbl:'■ ミッション 2-2',text:'年齢が40歳以上の容疑者のみを、年齢の降順で表示せよ。',hint:'ヒント：<code>WHERE age >= 40 ORDER BY age DESC</code>',placeholder:'SELECT * FROM suspects WHERE age >= 40 ORDER BY age DESC;',answerSQL:'SELECT * FROM suspects WHERE age >= 40 ORDER BY age DESC',answerHint:'age >= 40 の行が年齢降順で並んでいれば正解です。'}]},
+{story:{lbl:'■ 第三章：手掛かりと凶器',text:'書斎の捜索で複数の手掛かりが発見された。これらの手掛かりと容疑者を結びつけることが真犯人特定への鍵となる。'},showDB:true,dbTable:'clues',
+missions:[
+{id:'c0m3',lbl:'■ ミッション 3-1',text:'手掛かりテーブル（clues）と容疑者テーブル（suspects）を結合し、各手掛かりの説明と、それに関連する容疑者名を一覧表示せよ。',hint:'ヒント：<code>JOIN suspects ON clues.suspect_id = suspects.id</code>',placeholder:'SELECT clues.description, suspects.name\nFROM clues\nJOIN suspects ON clues.suspect_id = suspects.id;',answerSQL:'SELECT clues.description, suspects.name FROM clues JOIN suspects ON clues.suspect_id = suspects.id',answerHint:'clues と suspects を結合し description・name 列が含まれていれば正解です（列順不問）。'},
+{id:'c0m4',lbl:'■ ミッション 3-2',text:"手掛かりの中で、場所（location）が「書斎」であるものだけを抽出し、容疑者名も合わせて表示せよ。",hint:"ヒント：JOINの後に <code>WHERE clues.location = '書斎'</code> を追加しよう",placeholder:"SELECT clues.description, suspects.name\nFROM clues\nJOIN suspects ON clues.suspect_id = suspects.id\nWHERE clues.location = '書斎';",answerSQL:"SELECT clues.description, suspects.name FROM clues JOIN suspects ON clues.suspect_id = suspects.id WHERE clues.location = '書斎'",answerHint:"location = '書斎' の手掛かりのみに絞られていれば正解です。"}]},
+{story:{lbl:'■ 第四章：アリバイの検証',text:'全容疑者から「犯行時刻にアリバイがある者」を除外すれば、真犯人の範囲は大きく絞られる。<strong>アリバイ証言が「確認済」のもののみ</strong>が有効とされている。'},showDB:true,dbTable:'alibis',
+missions:[
+{id:'c0m5',lbl:'■ ミッション 4-1',text:'アリバイ status が「確認済」の容疑者を除き、アリバイのない容疑者を抽出せよ。（サブクエリを使おう）',hint:"ヒント：<code>WHERE id NOT IN (SELECT suspect_id FROM alibis WHERE status = '確認済')</code>",placeholder:"SELECT * FROM suspects\nWHERE id NOT IN (\n  SELECT suspect_id FROM alibis WHERE status = '確認済'\n);",answerSQL:"SELECT * FROM suspects WHERE id NOT IN (SELECT suspect_id FROM alibis WHERE status = '確認済')",answerHint:'確認済アリバイがない容疑者のみが返れば正解です。'},
+{id:'c0m6',lbl:'■ ミッション 4-2（最終絞り込み）',text:"アリバイなし、かつ動機が「財産」または「恨み」の容疑者のみを抽出せよ。",hint:"ヒント：前のクエリに <code>AND motive IN ('財産', '恨み')</code> を追加しよう",placeholder:"SELECT * FROM suspects\nWHERE id NOT IN (\n  SELECT suspect_id FROM alibis WHERE status = '確認済'\n)\nAND motive IN ('財産', '恨み');",answerSQL:"SELECT * FROM suspects WHERE id NOT IN (SELECT suspect_id FROM alibis WHERE status = '確認済') AND motive IN ('財産','恨み')",answerHint:'アリバイなし かつ 動機が財産・恨みの容疑者のみが返れば正解です。'}]},
+{story:{lbl:'■ 最終章：真犯人を逮捕せよ',text:'書斎の手掛かり・アリバイなし・強い動機——すべての条件が一致する人物が真犯人だ。'},
+missions:[{id:'c0m7',lbl:'■ ミッション 5-1（決定的証拠）',text:'以下の3条件をすべて満たす容疑者を特定せよ：<br>① 書斎に手掛かりが残っている<br>② アリバイが確認されていない<br>③ 動機が「財産」または「恨み」',hint:'ヒント：JOINとWHERE IN（サブクエリ）を組み合わせよう',
+placeholder:"SELECT DISTINCT suspects.name, suspects.motive, clues.description\nFROM suspects\nJOIN clues ON suspects.id = clues.suspect_id\nWHERE clues.location = '書斎'\nAND suspects.id NOT IN (\n  SELECT suspect_id FROM alibis WHERE status = '確認済'\n)\nAND suspects.motive IN ('財産', '恨み');",
+answerSQL:"SELECT DISTINCT suspects.name, suspects.motive, clues.description FROM suspects JOIN clues ON suspects.id = clues.suspect_id WHERE clues.location = '書斎' AND suspects.id NOT IN (SELECT suspect_id FROM alibis WHERE status = '確認済') AND suspects.motive IN ('財産','恨み')",
+answerHint:'浅野 美咲 のみが結果に含まれていれば正解です。'}],verdict:true}
+]},
+// CASE 1
+{
+schemaText:`visitors（入館者）
+  id, name, occupation, nationality
+
+entry_log（入退館記録）
+  id, visitor_id, entry_time, exit_time, date
+
+artworks（美術品）
+  id, title, room, value_man（価格：万円）
+
+stolen（盗難記録）
+  id, artwork_id, estimated_time`,
+initSQL:`
+CREATE TABLE visitors(id INTEGER PRIMARY KEY,name TEXT,occupation TEXT,nationality TEXT);
+INSERT INTO visitors VALUES(1,'モリス・デュボア','美術商','フランス'),(2,'橘 香織','学芸員','日本'),(3,'ハンス・ベルガー','画家','ドイツ'),(4,'田中 一郎','警備員','日本'),(5,'アンナ・コワルスキ','修復師','ポーランド'),(6,'松本 健二','評論家','日本'),(7,'イサベル・ロペス','キュレーター','スペイン');
+CREATE TABLE entry_log(id INTEGER PRIMARY KEY,visitor_id INTEGER,entry_time TEXT,exit_time TEXT,date TEXT);
+INSERT INTO entry_log VALUES(1,1,'09:15','17:30','1951-03-10'),(2,2,'08:50','22:10','1951-03-10'),(3,3,'10:00','15:45','1951-03-10'),(4,4,'18:00','06:00','1951-03-10'),(5,5,'09:30','21:55','1951-03-10'),(6,6,'11:00','13:30','1951-03-10'),(7,7,'09:00','18:20','1951-03-10'),(8,1,'14:00','19:50','1951-03-11'),(11,7,'10:00','16:30','1951-03-09'),(9,2,'08:45','23:50','1951-03-11'),(10,5,'10:15','20:30','1951-03-11');
+CREATE TABLE artworks(id INTEGER PRIMARY KEY,title TEXT,room TEXT,value_man INTEGER);
+INSERT INTO artworks VALUES(1,'夜想曲 第3番','第2展示室',8000),(2,'黎明の肖像','第4展示室',12000),(3,'静寂のソナタ','第2展示室',6500);
+CREATE TABLE stolen(id INTEGER PRIMARY KEY,artwork_id INTEGER,estimated_time TEXT);
+INSERT INTO stolen VALUES(1,1,'21:00-23:00'),(2,2,'21:00-23:00'),(3,3,'21:00-23:00');`,
+answerCheck:v=>v.includes('橘')&&v.includes('香織'),
+answerDetail:`犯人：橘 香織（学芸員）\n\n【決定的証拠】\n・盗難発生時刻（21:00〜23:00）に館内に滞在\n・2日連続で深夜まで在館（最も長い滞在時間）\n・学芸員として展示室の鍵と配置を熟知\n・全盗難作品の展示室へのアクセス権限あり`,
+tabs:['第一章：事件概要','第二章：入館者','第三章：滞在集計','第四章：複合絞り込み','最終章：犯人逮捕'],
+panes:[
+{story:{lbl:'■ 事件概要',text:'1951年3月11日未明、帝都美術館から名画3点（総額2億6500万円相当）が盗まれた。盗難推定時刻は<strong>21:00〜23:00</strong>。警備システムは内部から無効化されており、<strong>内部犯の関与</strong>が強く疑われている。'},showSchema:true,
+missions:[{id:'c1m0',lbl:'■ ミッション 1-1',text:'まず全入館者のリストを確認せよ。<code>visitors</code>テーブルから全データを取得しよう。',hint:'ヒント：<code>SELECT * FROM visitors</code>',placeholder:'SELECT * FROM visitors;',answerSQL:'SELECT * FROM visitors',answerHint:'visitors テーブルの全行・全列が返れば正解です。'},
+{id:'c1m0b',lbl:'■ ミッション 1-2',text:'盗まれた美術品の一覧を確認せよ。<code>artworks</code>テーブルから全データを取得しよう。',hint:'ヒント：<code>SELECT * FROM artworks</code>',
+answerSQL:'SELECT * FROM artworks',answerHint:'artworks テーブルの全行・全列が返れば正解です。'},
+{id:'c1m0c',lbl:'■ ミッション 1-3',text:'盗難記録（stolen）と美術品（artworks）を結合し、盗まれた作品名・展示室・価格・推定犯行時刻を一覧表示せよ。',hint:'ヒント：<code>JOIN artworks ON stolen.artwork_id = artworks.id</code>',
+answerSQL:'SELECT artworks.title, artworks.room, artworks.value_man, stolen.estimated_time FROM stolen JOIN artworks ON stolen.artwork_id = artworks.id',answerHint:'盗まれた3作品の情報が結合されて返れば正解です。'}
+]},
+{story:{lbl:'■ 第二章：盗難当日の在館者',text:'盗難当日（1951-03-11）の入退館記録を確認する。盗難推定時刻（21:00〜23:00）に館内に滞在していた人物が容疑者となる。'},showDB:true,dbTable:'entry_log',
+missions:[
+{id:'c1m1',lbl:'■ ミッション 2-1',text:"盗難発生日（date = '1951-03-11'）の入退館記録を、入館者名とともに表示せよ。",hint:"ヒント：entry_log と visitors を JOIN し WHERE date = '1951-03-11'",placeholder:"SELECT visitors.name, entry_log.entry_time, entry_log.exit_time\nFROM entry_log\nJOIN visitors ON entry_log.visitor_id = visitors.id\nWHERE entry_log.date = '1951-03-11';",answerSQL:"SELECT visitors.name, entry_log.entry_time, entry_log.exit_time FROM entry_log JOIN visitors ON entry_log.visitor_id = visitors.id WHERE entry_log.date = '1951-03-11'",answerHint:"1951-03-11 の入退館記録が visitor 名とともに返れば正解です。"},
+{id:'c1m2',lbl:'■ ミッション 2-2',text:"盗難発生日かつ退館時刻が '21:00' 以降の人物を絞り込め。これが当夜の容疑者リストとなる。",hint:"ヒント：<code>AND entry_log.exit_time >= '21:00'</code> を追加しよう",placeholder:"SELECT visitors.name, entry_log.entry_time, entry_log.exit_time\nFROM entry_log\nJOIN visitors ON entry_log.visitor_id = visitors.id\nWHERE entry_log.date = '1951-03-11'\nAND entry_log.exit_time >= '21:00';",answerSQL:"SELECT visitors.name, entry_log.entry_time, entry_log.exit_time FROM entry_log JOIN visitors ON entry_log.visitor_id = visitors.id WHERE entry_log.date = '1951-03-11' AND entry_log.exit_time >= '21:00'",answerHint:"1951-03-11 かつ exit_time >= '21:00' の行が返れば正解です。"}]},
+{story:{lbl:'■ 第三章：入館回数の集計',text:'内部犯であれば、事前に下見をしていた可能性が高い。各人物の入館回数を集計して不審な行動パターンを炙り出せるかもしれない。'},showDB:true,dbTable:'entry_log',
+missions:[
+{id:'c1m3',lbl:'■ ミッション 3-1',text:'各入館者が何日間入館したか、入館回数を集計して多い順に表示せよ。',hint:'ヒント：<code>GROUP BY visitor_id</code> と <code>COUNT(*)</code> を使い、<code>ORDER BY</code> で降順に',placeholder:'SELECT visitors.name, COUNT(*) AS visit_count\nFROM entry_log\nJOIN visitors ON entry_log.visitor_id = visitors.id\nGROUP BY entry_log.visitor_id\nORDER BY visit_count DESC;',answerSQL:'SELECT visitors.name, COUNT(*) AS visit_count FROM entry_log JOIN visitors ON entry_log.visitor_id = visitors.id GROUP BY entry_log.visitor_id ORDER BY visit_count DESC',answerHint:'各 visitor の入館件数が集計されて降順で返れば正解です。'},
+{id:'c1m4',lbl:'■ ミッション 3-2',text:'2日以上入館した人物のみを抽出せよ。集計結果に条件をつける方法を使おう。',hint:'ヒント：GROUP BYの後に <code>HAVING COUNT(*) >= 2</code> を使う',placeholder:'SELECT visitors.name, COUNT(*) AS visit_count\nFROM entry_log\nJOIN visitors ON entry_log.visitor_id = visitors.id\nGROUP BY entry_log.visitor_id\nHAVING COUNT(*) >= 2;',answerSQL:'SELECT visitors.name, COUNT(*) AS visit_count FROM entry_log JOIN visitors ON entry_log.visitor_id = visitors.id GROUP BY entry_log.visitor_id HAVING COUNT(*) >= 2',answerHint:'2日以上入館した人物のみが返れば正解です（3人）。'}]},
+{story:{lbl:'■ 第四章：複合条件で絞り込め',text:'「盗難当日の深夜まで在館」かつ「複数日にわたり来館」という2条件を同時に満たす人物こそが最有力容疑者だ。'},
+missions:[
+{id:'c1m5',lbl:'■ ミッション 4-1',text:'各入館者の来館回数と最も遅い退館時刻を集計し、来館回数の降順で表示せよ。',hint:'ヒント：<code>COUNT(*) AS total_visits</code> と <code>MAX(exit_time) AS latest_exit</code>',placeholder:'SELECT visitors.name,\n  COUNT(*) AS total_visits,\n  MAX(entry_log.exit_time) AS latest_exit\nFROM entry_log\nJOIN visitors ON entry_log.visitor_id = visitors.id\nGROUP BY entry_log.visitor_id\nORDER BY total_visits DESC;',answerSQL:'SELECT visitors.name, COUNT(*) AS total_visits, MAX(entry_log.exit_time) AS latest_exit FROM entry_log JOIN visitors ON entry_log.visitor_id = visitors.id GROUP BY entry_log.visitor_id ORDER BY total_visits DESC',answerHint:'各入館者の来館回数と最遅退館時刻が返れば正解です。'},
+{id:'c1m6',lbl:'■ ミッション 4-2（絞り込み）',text:"「盗難発生日に在館」かつ「2日以上来館した」人物を一度のクエリで抽出せよ。",hint:"ヒント：サブクエリで 1951-03-11 在館者のIDを取得し、HAVING COUNT(*) >= 2 と組み合わせる",placeholder:"SELECT visitors.name, COUNT(*) AS visit_count\nFROM entry_log\nJOIN visitors ON entry_log.visitor_id = visitors.id\nWHERE entry_log.visitor_id IN (\n  SELECT visitor_id FROM entry_log WHERE date = '1951-03-11'\n)\nGROUP BY entry_log.visitor_id\nHAVING COUNT(*) >= 2;",answerSQL:"SELECT visitors.name, COUNT(*) AS visit_count FROM entry_log JOIN visitors ON entry_log.visitor_id = visitors.id WHERE entry_log.visitor_id IN (SELECT visitor_id FROM entry_log WHERE date = '1951-03-11') GROUP BY entry_log.visitor_id HAVING COUNT(*) >= 2",answerHint:'盗難当日在館 かつ 2日以上来館した人物のみが返れば正解です。'}]},
+{story:{lbl:'■ 最終章：犯人を確保せよ',text:'盗難当日の深夜まで在館し、複数日にわたり来館していた内部犯が今まさに明らかになろうとしている。'},
+missions:[{id:'c1m7',lbl:'■ ミッション 5-1（決定的証拠）',text:'以下の3条件をすべて満たす人物を特定せよ：<br>① 盗難発生日（1951-03-11）に在館していた<br>② 退館時刻が 21:00 以降（盗難時刻帯に在館）<br>③ 2日以上来館している（内部事情に精通）',hint:'ヒント：サブクエリ・HAVING・JOINをすべて組み合わせよう',
+placeholder:"SELECT visitors.name, visitors.occupation, COUNT(*) AS visit_count\nFROM entry_log\nJOIN visitors ON entry_log.visitor_id = visitors.id\nWHERE entry_log.visitor_id IN (\n  SELECT visitor_id FROM entry_log\n  WHERE date = '1951-03-11' AND exit_time >= '21:00'\n)\nGROUP BY entry_log.visitor_id\nHAVING COUNT(*) >= 2;",
+answerSQL:"SELECT visitors.name, visitors.occupation, COUNT(*) AS visit_count FROM entry_log JOIN visitors ON entry_log.visitor_id = visitors.id WHERE entry_log.visitor_id IN (SELECT visitor_id FROM entry_log WHERE date = '1951-03-11' AND exit_time >= '21:00') GROUP BY entry_log.visitor_id HAVING COUNT(*) >= 2",
+answerHint:'橘 香織 のみが返れば正解です。'}],verdict:true}
+]},
+// CASE 2
+{
+schemaText:`agents（工作員）
+  id, code_name, real_name, country, rank
+
+messages（通信記録）
+  id, sender_id, receiver_id,
+  sent_date, classification, decoded
+
+contacts（接触記録）
+  id, agent_id, contact_date,
+  location, foreign_org`,
+initSQL:`
+CREATE TABLE agents(id INTEGER PRIMARY KEY,code_name TEXT,real_name TEXT,country TEXT,rank TEXT);
+INSERT INTO agents VALUES(1,'FALCON','神谷 隆','日本','上級'),(2,'RAVEN','エリック・ハーン','ドイツ','中級'),(3,'VIPER','イリーナ・ソロキナ','S連邦','上級'),(4,'HAWK','桐島 誠','日本','中級'),(5,'SERPENT','クロード・マルタン','フランス','上級'),(6,'OWL','山下 理恵','日本','初級');
+CREATE TABLE messages(id INTEGER PRIMARY KEY,sender_id INTEGER,receiver_id INTEGER,sent_date TEXT,classification TEXT,decoded INTEGER);
+INSERT INTO messages VALUES(1,1,3,'1963-06-01','極秘',1),(2,4,2,'1963-06-02','機密',0),(3,1,3,'1963-06-05','極秘',1),(4,3,1,'1963-06-06','極秘',1),(5,2,4,'1963-06-07','機密',0),(6,4,3,'1963-06-08','極秘',1),(7,1,5,'1963-06-10','通常',0),(8,4,3,'1963-06-12','極秘',1),(9,6,2,'1963-06-13','通常',0),(10,3,4,'1963-06-15','極秘',1);
+CREATE TABLE contacts(id INTEGER PRIMARY KEY,agent_id INTEGER,contact_date TEXT,location TEXT,foreign_org TEXT);
+INSERT INTO contacts VALUES(1,1,'1963-05-20','東京','なし'),(2,4,'1963-05-25','大阪','S連邦領事館'),(3,4,'1963-06-01','東京','S連邦領事館'),(4,2,'1963-06-03','ベルリン','MI6'),(5,1,'1963-06-08','東京','なし'),(6,4,'1963-06-10','京都','S連邦領事館'),(7,3,'1963-06-11','モスクワ','なし'),(8,6,'1963-06-12','東京','なし'),(9,4,'1963-06-14','東京','S連邦領事館'),(10,5,'1963-06-15','パリ','なし');`,
+answerCheck:v=>(v.includes('桐島')&&v.includes('誠'))||v.includes('HAWK'),
+answerDetail:`犯人：桐島 誠（コード名：HAWK）\n\n【決定的証拠】\n・S連邦領事館との接触が4回（最多）\n・極秘通信をS連邦工作員VIPERに複数回送信\n・日本国内の工作員でありながらS連邦に情報漏洩\n・二重スパイとして外交文書をS連邦に漏洩`,
+tabs:['第一章：事件概要','第二章：通信記録','第三章：通信頻度分析','第四章：接触調査','最終章：二重スパイ逮捕'],
+panes:[
+{story:{lbl:'■ 事件概要',text:'1963年6月、外務省の極秘外交文書がS連邦に流出していることが発覚した。内部に<strong>二重スパイ</strong>が潜んでいると見られており、通信記録と接触記録の分析が急務となっている。'},showSchema:true,
+missions:[{id:'c2m0',lbl:'■ ミッション 1-1',text:'工作員（agents）テーブルの全データを確認せよ。',hint:'ヒント：<code>SELECT * FROM agents</code>',placeholder:'SELECT * FROM agents;',answerSQL:'SELECT * FROM agents',answerHint:'agents テーブルの全行・全列が返れば正解です。'}]},
+{story:{lbl:'■ 第二章：極秘通信の把握',text:'まず各工作員が誰と通信していたかを把握する。特にS連邦工作員（VIPER / イリーナ・ソロキナ）への通信が問題の核心となる。'},showDB:true,dbTable:'messages',
+missions:[
+{id:'c2m1',lbl:'■ ミッション 2-1',text:"分類（classification）が「極秘」の通信記録を、送信者名・受信者名とともに表示せよ。<br>（agents テーブルを送信者用・受信者用の2回 JOIN する）",hint:"ヒント：<code>JOIN agents AS s ON messages.sender_id = s.id</code>\n<code>JOIN agents AS r ON messages.receiver_id = r.id</code>",placeholder:"SELECT s.real_name AS 送信者, r.real_name AS 受信者,\n  messages.sent_date, messages.classification\nFROM messages\nJOIN agents AS s ON messages.sender_id = s.id\nJOIN agents AS r ON messages.receiver_id = r.id\nWHERE messages.classification = '極秘';",answerSQL:"SELECT s.real_name AS sender, r.real_name AS receiver, messages.sent_date, messages.classification FROM messages JOIN agents AS s ON messages.sender_id = s.id JOIN agents AS r ON messages.receiver_id = r.id WHERE messages.classification = '極秘'",answerHint:"classification = '極秘' の通信が送受信者名付きで返れば正解です（列名は問いません）。"},
+{id:'c2m2',lbl:'■ ミッション 2-2',text:"VIPER（イリーナ・ソロキナ、id=3）に「極秘」通信を送った工作員を抽出せよ。",hint:"ヒント：<code>WHERE messages.receiver_id = 3 AND messages.classification = '極秘'</code>",placeholder:"SELECT s.real_name AS 送信者, s.country, messages.sent_date\nFROM messages\nJOIN agents AS s ON messages.sender_id = s.id\nWHERE messages.receiver_id = 3\nAND messages.classification = '極秘';",answerSQL:"SELECT s.real_name AS sender, s.country, messages.sent_date FROM messages JOIN agents AS s ON messages.sender_id = s.id WHERE messages.receiver_id = 3 AND messages.classification = '極秘'",answerHint:'VIPERへの極秘通信の送信者が返れば正解です。'}]},
+{story:{lbl:'■ 第三章：通信頻度の分析',text:'二重スパイは定期的に情報を流している可能性がある。各工作員の通信回数を集計し、不審なパターンを浮かび上がらせよ。'},showDB:true,dbTable:'messages',
+missions:[
+{id:'c2m3',lbl:'■ ミッション 3-1',text:"各工作員が送信した「極秘」通信の件数を集計し、多い順に表示せよ。",hint:"ヒント：<code>GROUP BY sender_id</code> + <code>COUNT(*)</code>",placeholder:"SELECT s.real_name, s.country, COUNT(*) AS secret_count\nFROM messages\nJOIN agents AS s ON messages.sender_id = s.id\nWHERE messages.classification = '極秘'\nGROUP BY messages.sender_id\nORDER BY secret_count DESC;",answerSQL:"SELECT s.real_name, s.country, COUNT(*) AS secret_count FROM messages JOIN agents AS s ON messages.sender_id = s.id WHERE messages.classification = '極秘' GROUP BY messages.sender_id ORDER BY secret_count DESC",answerHint:'各工作員の極秘送信数が降順で返れば正解です。'},
+{id:'c2m4',lbl:'■ ミッション 3-2',text:"CASE WHEN を使い、各通信に「危険度」ラベルを付けよ。<br>・classification = '極秘' かつ decoded = 1 → '最高'<br>・classification = '極秘' → '高'<br>・それ以外 → '通常'",hint:"ヒント：<code>CASE WHEN classification='極秘' AND decoded=1 THEN '最高' ...</code>",placeholder:"SELECT s.real_name AS 送信者,\n  messages.sent_date,\n  CASE\n    WHEN messages.classification = '極秘' AND messages.decoded = 1 THEN '最高'\n    WHEN messages.classification = '極秘' THEN '高'\n    ELSE '通常'\n  END AS risk_level\nFROM messages\nJOIN agents AS s ON messages.sender_id = s.id\nORDER BY messages.sent_date;",answerSQL:"SELECT s.real_name AS sender, messages.sent_date, messages.classification, CASE WHEN messages.classification='極秘' AND messages.decoded=1 THEN '最高' WHEN messages.classification='極秘' THEN '高' ELSE '通常' END AS risk_level FROM messages JOIN agents AS s ON messages.sender_id = s.id ORDER BY messages.sent_date",answerHint:'全通信にrisk_levelラベルが付いて日付順で返れば正解です（列名は問いません）。'}]},
+{story:{lbl:'■ 第四章：外国機関との接触',text:'二重スパイの証拠として、外国機関（S連邦領事館など）との接触記録が決定的となる。接触パターンを分析して犯人を特定せよ。'},showDB:true,dbTable:'contacts',
+missions:[
+{id:'c2m5',lbl:'■ ミッション 4-1',text:"S連邦領事館と接触した工作員を、接触回数とともに抽出せよ（多い順）。",hint:"ヒント：<code>WHERE foreign_org = 'S連邦領事館'</code> + GROUP BY + COUNT",placeholder:"SELECT a.real_name, a.country, COUNT(*) AS contact_count\nFROM contacts\nJOIN agents AS a ON contacts.agent_id = a.id\nWHERE contacts.foreign_org = 'S連邦領事館'\nGROUP BY contacts.agent_id\nORDER BY contact_count DESC;",answerSQL:"SELECT a.real_name, a.country, COUNT(*) AS contact_count FROM contacts JOIN agents AS a ON contacts.agent_id = a.id WHERE contacts.foreign_org = 'S連邦領事館' GROUP BY contacts.agent_id ORDER BY contact_count DESC",answerHint:'S連邦領事館との接触者とその回数が降順で返れば正解です。'},
+{id:'c2m6',lbl:'■ ミッション 4-2',text:"EXISTS を使い、S連邦領事館への接触記録が<strong>存在する</strong>工作員のみをagentsテーブルから抽出せよ。",hint:"ヒント：<code>WHERE EXISTS (SELECT 1 FROM contacts WHERE agent_id = agents.id AND foreign_org = 'S連邦領事館')</code>",placeholder:"SELECT agents.real_name, agents.code_name, agents.rank\nFROM agents\nWHERE EXISTS (\n  SELECT 1 FROM contacts\n  WHERE contacts.agent_id = agents.id\n  AND contacts.foreign_org = 'S連邦領事館'\n);",answerSQL:"SELECT agents.real_name, agents.code_name, agents.rank FROM agents WHERE EXISTS (SELECT 1 FROM contacts WHERE contacts.agent_id = agents.id AND contacts.foreign_org = 'S連邦領事館')",answerHint:'S連邦領事館への接触記録を持つ工作員のみが返れば正解です。'}]},
+{story:{lbl:'■ 最終章：二重スパイを炙り出せ',text:'すべての証拠が一点に収束している。VIPERへの極秘通信・S連邦領事館との複数回接触——その工作員こそが二重スパイだ。'},
+missions:[{id:'c2m7',lbl:'■ ミッション 5-1（決定的証拠）',text:'以下の条件をすべて満たす工作員を特定せよ：<br>① VIPERへの極秘通信を送信した（receiver_id=3, classification=極秘）<br>② S連邦領事館との接触が2回以上',hint:'ヒント：サブクエリ2つをANDで組み合わせよう',
+placeholder:"SELECT agents.real_name, agents.code_name, agents.country\nFROM agents\nWHERE agents.id IN (\n  SELECT sender_id FROM messages\n  WHERE receiver_id = 3 AND classification = '極秘'\n)\nAND agents.id IN (\n  SELECT agent_id FROM contacts\n  WHERE foreign_org = 'S連邦領事館'\n  GROUP BY agent_id HAVING COUNT(*) >= 2\n);",
+answerSQL:"SELECT agents.real_name, agents.code_name, agents.country FROM agents WHERE agents.id IN (SELECT sender_id FROM messages WHERE receiver_id = 3 AND classification = '極秘') AND agents.id IN (SELECT agent_id FROM contacts WHERE foreign_org = 'S連邦領事館' GROUP BY agent_id HAVING COUNT(*) >= 2)",
+answerHint:'桐島 誠（HAWK）のみが返れば正解です。'}],verdict:true}
+]},
+// CASE 3
+{
+schemaText:`dealers（宝石商）
+  id, name, city, license
+
+transactions（取引記録）
+  id, dealer_id, item,
+  amount, tx_date, cash_flag
+
+thief_sightings（目撃情報）
+  id, suspect_name, location,
+  sighting_date, description`,
+initSQL:`
+CREATE TABLE dealers(id INTEGER PRIMARY KEY,name TEXT,city TEXT,license TEXT);
+INSERT INTO dealers VALUES(1,'レオナール宝飾','パリ','正規'),(2,'東洋宝石商会','東京','正規'),(3,'ブラックダイヤ商会','香港','不審'),(4,'クリスタル・エクスチェンジ','ロンドン','正規'),(5,'サンシャイン・ジュエルズ','シンガポール','不審'),(6,'北星宝飾','東京','正規');
+CREATE TABLE transactions(id INTEGER PRIMARY KEY,dealer_id INTEGER,item TEXT,amount INTEGER,tx_date TEXT,cash_flag INTEGER);
+INSERT INTO transactions VALUES(1,1,'エメラルドネックレス',850,'1978-01-15',0),(2,3,'カットダイヤモンド 5ct',3200,'1978-02-03',1),(3,2,'サファイアリング',420,'1978-02-10',0),(4,3,'ルビーブローチ',1800,'1978-02-20',1),(5,5,'ダイヤモンドブレスレット',4500,'1978-03-01',1),(6,3,'エメラルドカット 8ct',6200,'1978-03-05',1),(7,1,'パールネックレス',380,'1978-03-10',0),(8,5,'カラーダイヤ 3ct',2800,'1978-03-12',1),(9,4,'ホワイトゴールドリング',650,'1978-03-18',0),(10,3,'ブルーダイヤ 10ct',12000,'1978-03-22',1),(11,2,'アンティークブローチ',290,'1978-03-25',0),(12,5,'レッドルビー 6ct',3600,'1978-03-28',1);
+CREATE TABLE thief_sightings(id INTEGER PRIMARY KEY,suspect_name TEXT,location TEXT,sighting_date TEXT,description TEXT);
+INSERT INTO thief_sightings VALUES(1,'アルファ','パリ','1978-01-14','宝石店周辺を徘徊'),(2,'アルファ','香港','1978-02-02','港湾地区で目撃'),(3,'ベータ','東京','1978-02-08','宝石商訪問'),(4,'アルファ','香港','1978-02-19','夜間に商業地区で目撃'),(5,'アルファ','シンガポール','1978-02-25','両替商付近'),(6,'ガンマ','ロンドン','1978-03-15','ホテルロビー'),(7,'アルファ','香港','1978-03-04','取引直前に目撃'),(8,'アルファ','シンガポール','1978-03-08','港で目撃'),(9,'アルファ','香港','1978-03-21','取引前日に目撃');`,
+answerCheck:v=>v.includes('ブラックダイヤ')||v.includes('香港'),
+answerDetail:`犯人：怪盗アルファ（ブラックダイヤ商会を窓口に利用）\n\n【決定的証拠】\n・不審ライセンスの宝石商（ブラックダイヤ商会・香港）で最多・最高額の現金取引\n・全取引が現金払い（cash_flag=1）で資金追跡困難\n・取引直前に「アルファ」の目撃情報が香港で一致\n・累計取引額が全業者中1位（23,200万円）`,
+tabs:['第一章：事件概要','第二章：取引集計','第三章：不審業者','第四章：WITH句分析','最終章：怪盗逮捕'],
+panes:[
+{story:{lbl:'■ 事件概要',text:'1978年、国際的怪盗「アルファ」が欧州・アジア各地の宝石展示会から高額宝石を次々と強奪。盗まれた宝石は不正な宝石商を通じて闇市場で転売されているとみられる。取引記録と目撃情報を分析して怪盗の取引ルートを暴け。'},showSchema:true,
+missions:[{id:'c3m0',lbl:'■ ミッション 1-1',text:'dealers（宝石商）テーブルの全データを確認せよ。',hint:'ヒント：<code>SELECT * FROM dealers</code>',placeholder:'SELECT * FROM dealers;',answerSQL:'SELECT * FROM dealers',answerHint:'dealers テーブルの全行・全列が返れば正解です。'}]},
+{story:{lbl:'■ 第二章：業者別取引の集計',text:'不審な宝石商が怪盗の資金洗浄に使われている可能性がある。業者ごとに取引額を集計し、異常な金額の流れを探れ。'},showDB:true,dbTable:'transactions',
+missions:[
+{id:'c3m1',lbl:'■ ミッション 2-1',text:'各宝石商の取引件数・合計金額・平均金額を集計し、合計金額の降順で表示せよ。',hint:'ヒント：<code>COUNT(*)</code>・<code>SUM(amount)</code>・<code>AVG(amount)</code> と GROUP BY を使う',placeholder:'SELECT dealers.name, dealers.city,\n  COUNT(*) AS deal_count,\n  SUM(amount) AS total_amount,\n  AVG(amount) AS avg_amount\nFROM transactions\nJOIN dealers ON transactions.dealer_id = dealers.id\nGROUP BY transactions.dealer_id\nORDER BY total_amount DESC;',answerSQL:'SELECT dealers.name, dealers.city, COUNT(*) AS deal_count, SUM(amount) AS total_amount, AVG(amount) AS avg_amount FROM transactions JOIN dealers ON transactions.dealer_id = dealers.id GROUP BY transactions.dealer_id ORDER BY total_amount DESC',answerHint:'各業者の取引件数・合計額・平均額が合計降順で返れば正解です。'},
+{id:'c3m2',lbl:'■ ミッション 2-2',text:'現金払い（cash_flag = 1）の取引のみを集計し、業者名・件数・合計金額を表示せよ。',hint:'ヒント：<code>WHERE cash_flag = 1</code> を GROUP BY の前に追加',placeholder:'SELECT dealers.name, dealers.city, dealers.license,\n  COUNT(*) AS cash_deals,\n  SUM(amount) AS cash_total\nFROM transactions\nJOIN dealers ON transactions.dealer_id = dealers.id\nWHERE transactions.cash_flag = 1\nGROUP BY transactions.dealer_id\nORDER BY cash_total DESC;',answerSQL:'SELECT dealers.name, dealers.city, dealers.license, COUNT(*) AS cash_deals, SUM(amount) AS cash_total FROM transactions JOIN dealers ON transactions.dealer_id = dealers.id WHERE transactions.cash_flag = 1 GROUP BY transactions.dealer_id ORDER BY cash_total DESC',answerHint:'cash_flag=1 の取引のみ集計されて返れば正解です。'}]},
+{story:{lbl:'■ 第三章：不審業者と目撃情報の照合',text:'ライセンスが「不審」の業者が資金洗浄の窓口となっている可能性が高い。さらに目撃情報と照合することで、怪盗アルファの行動パターンが浮かび上がってくる。'},showDB:true,dbTable:'thief_sightings',
+missions:[
+{id:'c3m3',lbl:'■ ミッション 3-1',text:"ライセンスが「不審」の業者との取引のみを抽出し、取引額の降順で表示せよ。",hint:"ヒント：<code>WHERE dealers.license = '不審'</code>",placeholder:"SELECT dealers.name, dealers.city, transactions.item,\n  transactions.amount, transactions.tx_date, transactions.cash_flag\nFROM transactions\nJOIN dealers ON transactions.dealer_id = dealers.id\nWHERE dealers.license = '不審'\nORDER BY transactions.amount DESC;",answerSQL:"SELECT dealers.name, dealers.city, transactions.item, transactions.amount, transactions.tx_date, transactions.cash_flag FROM transactions JOIN dealers ON transactions.dealer_id = dealers.id WHERE dealers.license = '不審' ORDER BY transactions.amount DESC",answerHint:"license = '不審' の業者との取引が金額降順で返れば正解です。"},
+{id:'c3m4',lbl:'■ ミッション 3-2',text:"取引日の前後1日以内にアルファの目撃情報が同じ都市にある取引を抽出せよ。",hint:"ヒント：<code>JOIN thief_sightings ON dealers.city = thief_sightings.location</code> を使い、<code>ABS(julianday(tx_date) - julianday(sighting_date)) &lt;= 1</code> で日付差を比較しよう",placeholder:"SELECT dealers.name, dealers.city, transactions.item,\n  transactions.tx_date, thief_sightings.sighting_date\nFROM transactions\nJOIN dealers ON transactions.dealer_id = dealers.id\nJOIN thief_sightings ON dealers.city = thief_sightings.location\nWHERE thief_sightings.suspect_name = 'アルファ'\nAND ABS(julianday(transactions.tx_date) - julianday(thief_sightings.sighting_date)) <= 1;",answerSQL:"SELECT dealers.name, dealers.city, transactions.item, transactions.tx_date, thief_sightings.sighting_date FROM transactions JOIN dealers ON transactions.dealer_id = dealers.id JOIN thief_sightings ON dealers.city = thief_sightings.location WHERE thief_sightings.suspect_name = 'アルファ' AND ABS(julianday(transactions.tx_date) - julianday(thief_sightings.sighting_date)) <= 1",answerHint:'取引日前後1日以内にアルファが同都市で目撃された取引一覧が返れば正解です。'}]},
+{story:{lbl:'■ 第四章：WITH句で総合分析',text:'WITH句（共通テーブル式）を使うと、複雑な集計を段階的に整理できる。怪盗アルファに関連する業者をWITH句で絞り込み、最終的な犯行ルートを特定せよ。'},
+missions:[
+{id:'c3m5',lbl:'■ ミッション 4-1（WITH句入門）',text:'WITH句を使い、まず「不審ライセンスの業者」を定義し、その業者との取引を取得せよ。',hint:"ヒント：<code>WITH suspicious AS (SELECT id,name,city FROM dealers WHERE license='不審') SELECT ...</code>",placeholder:"WITH suspicious_dealers AS (\n  SELECT id, name, city FROM dealers\n  WHERE license = '不審'\n)\nSELECT suspicious_dealers.name, suspicious_dealers.city,\n  transactions.item, transactions.amount, transactions.tx_date\nFROM transactions\nJOIN suspicious_dealers ON transactions.dealer_id = suspicious_dealers.id\nORDER BY transactions.amount DESC;",answerSQL:"WITH suspicious_dealers AS (SELECT id, name, city FROM dealers WHERE license = '不審') SELECT suspicious_dealers.name, suspicious_dealers.city, transactions.item, transactions.amount, transactions.tx_date FROM transactions JOIN suspicious_dealers ON transactions.dealer_id = suspicious_dealers.id ORDER BY transactions.amount DESC",answerHint:'WITH句を使い不審業者の取引が金額降順で返れば正解です。'},
+{id:'c3m6',lbl:'■ ミッション 4-2（RANK関数）',text:'各業者を合計取引額でランキングせよ。<code>RANK()</code> ウィンドウ関数を使おう。',hint:'ヒント：<code>RANK() OVER (ORDER BY total DESC) AS ranking</code>',placeholder:'WITH dealer_totals AS (\n  SELECT dealer_id,\n    SUM(amount) AS total,\n    COUNT(*) AS cnt\n  FROM transactions\n  GROUP BY dealer_id\n)\nSELECT dealers.name, dealers.city, dealers.license,\n  dealer_totals.total,\n  dealer_totals.cnt,\n  RANK() OVER (ORDER BY dealer_totals.total DESC) AS ranking\nFROM dealer_totals\nJOIN dealers ON dealer_totals.dealer_id = dealers.id;',answerSQL:'WITH dealer_totals AS (SELECT dealer_id, SUM(amount) AS total, COUNT(*) AS cnt FROM transactions GROUP BY dealer_id) SELECT dealers.name, dealers.city, dealers.license, dealer_totals.total, dealer_totals.cnt, RANK() OVER (ORDER BY dealer_totals.total DESC) AS ranking FROM dealer_totals JOIN dealers ON dealer_totals.dealer_id = dealers.id',answerHint:'全業者にRANKが付いて合計額降順で返れば正解です。'}]},
+{story:{lbl:'■ 最終章：怪盗アルファを追い詰めろ',text:'ここまでの分析で、怪盗アルファが利用していた取引ルートが浮かび上がってきた。WITH句と複合条件で、最も怪しい業者を特定せよ。'},
+missions:[{id:'c3m7',lbl:'■ ミッション 5-1（決定的証拠）',text:'以下の条件をすべて満たす業者を特定せよ：<br>① ライセンスが「不審」<br>② 現金取引が3件以上<br>③ 取引前後1日以内にアルファの目撃情報がある',hint:'ヒント：WITH句で①②を定義し、③を JOIN で照合する',
+placeholder:"WITH suspect AS (\n  SELECT dealers.id, dealers.name, dealers.city,\n    COUNT(*) AS cash_count, SUM(amount) AS total\n  FROM transactions\n  JOIN dealers ON transactions.dealer_id = dealers.id\n  WHERE dealers.license = '不審' AND transactions.cash_flag = 1\n  GROUP BY dealers.id\n  HAVING COUNT(*) >= 3\n)\nSELECT DISTINCT suspect.name, suspect.city, suspect.cash_count, suspect.total\nFROM suspect\nJOIN thief_sightings ON suspect.city = thief_sightings.location\nJOIN transactions ON transactions.dealer_id = suspect.id\nWHERE thief_sightings.suspect_name = 'アルファ'\nAND ABS(julianday(transactions.tx_date) - julianday(thief_sightings.sighting_date)) <= 1;",
+answerSQL:"WITH suspect AS (SELECT dealers.id, dealers.name, dealers.city, COUNT(*) AS cash_count, SUM(amount) AS total FROM transactions JOIN dealers ON transactions.dealer_id = dealers.id WHERE dealers.license = '不審' AND transactions.cash_flag = 1 GROUP BY dealers.id HAVING COUNT(*) >= 3) SELECT DISTINCT suspect.name, suspect.city, suspect.cash_count, suspect.total FROM suspect JOIN thief_sightings ON suspect.city = thief_sightings.location JOIN transactions ON transactions.dealer_id = suspect.id WHERE thief_sightings.suspect_name = 'アルファ' AND ABS(julianday(transactions.tx_date) - julianday(thief_sightings.sighting_date)) <= 1",
+answerHint:'ブラックダイヤ商会のみが返れば正解です。'}],verdict:true}
+]}
+];
+
+// ═══════════════════════════════════════════════════════
+// DB INIT
+// ═══════════════════════════════════════════════════════
+const caseDbs=[null,null,null,null];
+
+async function initCaseDB(ci){
+  if(caseDbs[ci]) return caseDbs[ci];
+  const SQL=await initSqlJs({locateFile:f=>`https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}`});
+  const d=new SQL.Database();
+  d.run(CASES[ci].initSQL);
+  caseDbs[ci]=d;
+  return d;
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER CASE
+// ═══════════════════════════════════════════════════════
+const rendered=[false,false,false,false];
+
+function renderCase(ci){
+  if(rendered[ci]) return;
+  rendered[ci]=true;
+  const c=CASES[ci];
+  const tabsEl=document.getElementById(`tabs${ci}`);
+  const progEl=document.getElementById(`prog${ci}`);
+  const panesEl=document.getElementById(`panes${ci}`);
+
+  tabsEl.innerHTML=c.tabs.map((t,i)=>`<button class="tab-btn${i===0?' active':''}" onclick="showTab(${ci},${i})">${t}</button>`).join('');
+  progEl.innerHTML=c.tabs.map((_,i)=>`<div class="pdot${i===0?' current':''}" id="pdot${ci}_${i}"></div>`).join('');
+
+  panesEl.innerHTML=c.panes.map((p,pi)=>{
+    let h=`<div class="tab-pane${pi===0?' active':''}" id="pane${ci}_${pi}">`;
+    if(pi>0) h+=`<button class="db-ref-btn" onclick="openSchemaModal(${ci})">📋 DB定義を確認する</button>`;
+    h+=`<div class="story-box"><div class="lbl">${p.story.lbl}</div>${p.story.text}</div>`;
+    if(p.showSchema) h+=`<div class="table-lbl">データベース：テーブル定義</div><div class="schema-box">${c.schemaText}</div>`;
+    if(p.showDB) h+=`<div class="table-lbl">${p.dbTable} テーブル</div><div class="tbl-wrap" id="stbl${ci}_${pi}"></div>`;
+    p.missions.forEach((m,mi)=>{
+      if(mi>0) h+='<hr class="divider">';
+      h+=`<div class="mission"><div class="mission-lbl">${m.lbl}</div><div class="mission-text">${m.text}</div></div><button class="hint-toggle" onclick="toggleHint(this)"><span class="arrow">▶</span> ヒントを見る</button><div class="hint">${m.hint}</div>
+<div class="editor-lbl">◆ SQL入力エリア</div>
+<textarea class="sql-in" id="sql_${ci}_${m.id}"></textarea>
+<div class="btn-row">
+  <button class="run-btn" onclick="runSQL(${ci},'${m.id}')">▶ 実行する</button>
+  <button class="chk-btn" onclick="checkSQL(${ci},'${m.id}')">✔ 答え合わせ</button>
+</div>
+<div class="result-area" id="res_${ci}_${m.id}"></div>
+<div class="feedback" id="fb_${ci}_${m.id}"></div>`;
+    });
+    if(p.verdict) h+=`<div class="verdict-section"><div class="verdict-lbl">◆ 犯人（または主犯格）の名前を入力して逮捕状を発行せよ</div><div class="verdict-row"><input class="verdict-in" id="verdict${ci}" type="text"><button class="verdict-btn" onclick="checkVerdict(${ci})">逮捕！</button></div><div class="verdict-result" id="vresult${ci}"></div></div>`;
+    h+='</div>';
+    return h;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════
+let currentCase=-1;
+
+function openCase(ci){
+  document.getElementById('topPage').style.display='none';
+  document.querySelectorAll('.case-page').forEach((el,i)=>el.classList.toggle('active',i===ci));
+  currentCase=ci;
+  renderCase(ci);
+  initCaseDB(ci).then(d=>{
+    CASES[ci].panes.forEach((p,pi)=>{
+      if(p.showDB&&p.dbTable){
+        const el=document.getElementById(`stbl${ci}_${pi}`);
+        if(el&&!el.innerHTML) el.innerHTML=buildTableFromDB(d,p.dbTable);
+      }
+    });
+  });
+  window.scrollTo(0,0);
+}
+
+function goTop(){
+  document.getElementById('topPage').style.display='';
+  document.querySelectorAll('.case-page').forEach(el=>el.classList.remove('active'));
+  currentCase=-1;
+  window.scrollTo(0,0);
+}
+
+function showTab(ci,ti){
+  document.querySelectorAll(`#panes${ci} .tab-pane`).forEach((el,i)=>el.classList.toggle('active',i===ti));
+  document.querySelectorAll(`#tabs${ci} .tab-btn`).forEach((el,i)=>el.classList.toggle('active',i===ti));
+  for(let i=0;i<CASES[ci].tabs.length;i++){
+    const dot=document.getElementById(`pdot${ci}_${i}`);
+    if(!dot) continue;
+    dot.className='pdot';
+    if(i<ti) dot.classList.add('solved');
+    else if(i===ti) dot.classList.add('current');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// SQL HELPERS
+// ═══════════════════════════════════════════════════════
+function buildTableFromDB(db,tableName){
+  try{
+    const r=db.exec(`SELECT * FROM ${tableName}`);
+    if(!r.length) return '<div class="empty-msg">データなし</div>';
+    return buildTableHTML(r[0].columns,r[0].values);
+  }catch(e){return `<div class="err-msg">${e.message}</div>`;}
+}
+
+function buildTableHTML(cols,rows){
+  let h='<table class="data-table"><thead><tr>';
+  cols.forEach(c=>{h+=`<th>${c}</th>`;});
+  h+='</tr></thead><tbody>';
+  rows.forEach(row=>{
+    h+='<tr>';
+    row.forEach(v=>{h+=`<td>${v===null?'<em style="color:#999">NULL</em>':v}</td>`;});
+    h+='</tr>';
+  });
+  return h+'</tbody></table>';
+}
+
+async function runSQL(ci,mid){
+  const d=await initCaseDB(ci);
+  const ta=document.getElementById(`sql_${ci}_${mid}`);
+  const resEl=document.getElementById(`res_${ci}_${mid}`);
+  const fbEl=document.getElementById(`fb_${ci}_${mid}`);
+  if(fbEl) fbEl.className='feedback';
+  const sql=ta.value.trim();
+  if(!sql){resEl.innerHTML='<div class="empty-msg">SQL文を入力してください。</div>';return;}
+  try{
+    const results=d.exec(sql);
+    if(!results.length){resEl.innerHTML='<div class="empty-msg">結果が0件でした。</div>';}
+    else{
+      let h='<div class="result-lbl">◆ 実行結果</div>';
+      results.forEach(r=>{h+=buildTableHTML(r.columns,r.values);h+=`<div class="row-count">${r.values.length}件のレコード</div>`;});
+      resEl.innerHTML=h;
+    }
+  }catch(e){resEl.innerHTML=`<div class="err-msg">⚠ SQLエラー：${e.message}</div>`;}
+}
+
+function normalizeRows(result){
+  if(!result) return [];
+  // 列名でソートした順にセルを並べ替えることで、列順の違いを吸収する
+  const colOrder=result.columns.map((_,i)=>i).sort((a,b)=>result.columns[a].toLowerCase().localeCompare(result.columns[b].toLowerCase()));
+  return result.values.map(row=>colOrder.map(i=>row[i]===null?'':String(row[i])).join('\t')).sort();
+}
+
+async function checkSQL(ci,mid){
+  const d=await initCaseDB(ci);
+  const ta=document.getElementById(`sql_${ci}_${mid}`);
+  const fbEl=document.getElementById(`fb_${ci}_${mid}`);
+  const sql=ta.value.trim();
+  if(!sql){fbEl.className='feedback ferror';fbEl.textContent='⚠ SQL文を入力してください。';return;}
+
+  let answerSQL,answerHint;
+  for(const p of CASES[ci].panes)
+    for(const m of p.missions)
+      if(m.id===mid){answerSQL=m.answerSQL;answerHint=m.answerHint;}
+  if(!answerSQL) return;
+
+  let userRes,expectRes;
+  try{const r=d.exec(sql);userRes=r.length?r[0]:null;}
+  catch(e){fbEl.className='feedback ferror';fbEl.innerHTML=`⚠ SQLエラー：${e.message}`;return;}
+  try{const r=d.exec(answerSQL);expectRes=r.length?r[0]:null;}catch(e){return;}
+
+  const userCols=userRes?userRes.columns.map(c=>c.toLowerCase()).sort():[];
+  const expectCols=expectRes?expectRes.columns.map(c=>c.toLowerCase()).sort():[];
+  const missingCols=expectCols.filter(c=>!userCols.includes(c));
+  const extraCols=userCols.filter(c=>!expectCols.includes(c));
+  const colsOk=!missingCols.length&&!extraCols.length;
+
+  const userRows=normalizeRows(userRes);
+  const expectRows=normalizeRows(expectRes);
+  const rowsOk=colsOk&&JSON.stringify(userRows)===JSON.stringify(expectRows);
+
+  if(colsOk&&rowsOk){
+    fbEl.className='feedback correct';
+    fbEl.innerHTML=`✔ 正解！ ${userRows.length}件のレコードが正しく取得できています。<br><small style="opacity:.8">${answerHint}</small>`;
+  }else{
+    let msg='✘ 不正解です。';
+    if(missingCols.length) msg+=`<br>・取得できていない列があります（${missingCols.join('、')}）`;
+    if(extraCols.length) msg+=`<br>・不要な列が含まれています（${extraCols.join('、')}）`;
+    if(userRows.length!==expectRows.length){
+      msg+=`<br>・件数が違います（あなた: ${userRows.length}件 ／ 期待: ${expectRows.length}件）`;
+    }else if(!rowsOk){
+      const miss=expectRows.filter(r=>!userRows.includes(r));
+      const ext=userRows.filter(r=>!expectRows.includes(r));
+      if(miss.length) msg+=`<br>・取得できていない行があります（${miss.length}行）`;
+      if(ext.length) msg+=`<br>・余分な行が含まれています（${ext.length}行）`;
+    }
+    if(!userRes||!userRes.columns.length) msg+='<br>・結果が0件です。条件を確認しましょう。';
+    msg+=`<br><br><small style="opacity:.8">💡 ${answerHint}</small>`;
+    fbEl.className='feedback wrong';
+    fbEl.innerHTML=msg;
+  }
+}
+
+function checkVerdict(ci){
+  const val=document.getElementById(`verdict${ci}`).value.trim();
+  const el=document.getElementById(`vresult${ci}`);
+  const c=CASES[ci];
+  if(c.answerCheck(val)){
+    el.className='verdict-result vcorrect';
+    el.innerHTML='✔ 正解です！<br><br>'+c.answerDetail.replace(/\n/g,'<br>');
+  }else if(val.length>0){
+    el.className='verdict-result vwrong';
+    el.innerHTML=`× 「${val}」は犯人ではありません。もう一度SQLで証拠を確認してください。`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// MODAL
+// ═══════════════════════════════════════════════════════
+function toggleHint(btn){
+  btn.classList.toggle('open');
+  const hint=btn.nextElementSibling;
+  hint.classList.toggle('open');
+  btn.querySelector('.arrow').style.transform=btn.classList.contains('open')?'rotate(90deg)':'';
+}
+
+function openSchemaModal(ci){
+  const idx=ci!==undefined?ci:currentCase;
+  document.getElementById('modalSchemaContent').textContent=CASES[idx].schemaText;
+  document.getElementById('schemaModal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeModal(){
+  document.getElementById('schemaModal').classList.remove('open');
+  document.body.style.overflow='';
+}
+function closeModalOverlay(e){if(e.target===document.getElementById('schemaModal')) closeModal();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closeModal();});
+</script>
+</body>
+</html>
